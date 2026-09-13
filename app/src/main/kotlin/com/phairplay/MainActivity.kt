@@ -129,6 +129,10 @@ class MainActivity : AppCompatActivity() {
 
             // Wire the streaming Surface so the service can pass it to VideoDecoder
             service?.setVideoSurfaceProvider { getVideoSurface() }
+            // DLNA uses ExoPlayer, so push SurfaceView lifecycle changes into its player as well.
+            streamingScreen.setSurfaceChangedListener { surface ->
+                service?.setDlnaVideoSurface(surface)
+            }
             // Put the SurfaceView on screen as soon as a sender opens the socket, before we know
             // what kind of session it is. A SurfaceView has no Surface until it is visible, and by
             // the time CONNECTED arrives the sender has already sent its opening IDR.
