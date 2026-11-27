@@ -26,6 +26,7 @@ import com.phairplay.R
 import android.view.Surface
 import com.phairplay.airplay.AirPlayReceiver
 import com.phairplay.airplay.DacpClient
+import com.phairplay.dial.DialServer
 import com.phairplay.dlna.DlnaServer
 import com.phairplay.miracast.MiracastReceiver
 import com.phairplay.media.AudioRouteMonitor
@@ -110,6 +111,9 @@ class PhairPlayService : Service() {
 
     private val _dlnaState = MutableStateFlow(ProtocolState.DISABLED)
     val dlnaState: StateFlow<ProtocolState> = _dlnaState.asStateFlow()
+
+    private val _dialState = MutableStateFlow(ProtocolState.DISABLED)
+    val dialState: StateFlow<ProtocolState> = _dialState.asStateFlow()
 
     private val _videoPlaying = MutableStateFlow(false)
     val videoPlaying: StateFlow<Boolean> = _videoPlaying.asStateFlow()
@@ -463,6 +467,7 @@ class PhairPlayService : Service() {
     private var audioRouteMonitor: AudioRouteMonitor? = null
     private var miracastReceiver: MiracastReceiver? = null
     private var dlnaServer: DlnaServer? = null
+    private var dialServer: DialServer? = null
 
     // Settings — read once when starting, re-read on restart
     private lateinit var settingsRepository: SettingsRepository
@@ -1079,6 +1084,9 @@ class PhairPlayService : Service() {
         // flavour constant is the authority on whether the hardware can finish a WFD session.
         if (settings.miracastEnabled && DeviceFeatures.MIRACAST_SUPPORTED) startMiracast()
         if (settings.dlnaEnabled)      startDlna()
+        // DIAL (cast-button app launch) only where the OS lacks a native Cast/DIAL responder.
+        if (!DialServer.nativeCastPresent(applicationContext)) startDial()
+        else Logger.i("Native Cast present — DIAL receiver not started")
         if (settings.homeKitEnabled)   startHomeKit(settings)
     }
 
@@ -1518,6 +1526,16 @@ class PhairPlayService : Service() {
         }
     }
 
+    /** Starts the cert-free DIAL receiver. Only called when no native Cast is present. */
+    private fun startDial() {
+        if (dialServer != null) { Logger.i("DIAL already running — skip duplicate start"); return }
+        _dialState.value = ProtocolState.ADVERTISING
+        dialServer = DialServer(
+            context = applicationContext,
+            onStateChanged = { state -> _dialState.value = state },
+        ).also { if (!it.start()) dialServer = null }
+    }
+
     /**
      * @param includeHomeKit false leaves the HomeKit accessory running across the teardown.
      *   HomeKit shares nothing with the streaming receivers -- different port, different identity,
@@ -1529,13 +1547,16 @@ class PhairPlayService : Service() {
         try { airPlayReceiver?.stop() } catch (e: Exception) { Logger.e("AirPlay stop error", e) }
         try { miracastReceiver?.stop() } catch (e: Exception) { Logger.e("Miracast stop error", e) }
         try { dlnaServer?.stop() } catch (e: Exception) { Logger.e("DLNA stop error", e) }
+        try { dialServer?.stop() } catch (e: Exception) { Logger.e("DIAL stop error", e) }
         airPlayReceiver = null
         miracastReceiver = null
         dlnaServer = null
+        dialServer = null
         if (includeHomeKit) stopHomeKit()
         _airPlayState.value = ProtocolState.DISABLED
         _miracastState.value = ProtocolState.DISABLED
         _dlnaState.value = ProtocolState.DISABLED
+        _dialState.value = ProtocolState.DISABLED
         _photoFrame.value = null
         _nowPlaying.value = null
         clearIdentification()

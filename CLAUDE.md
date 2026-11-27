@@ -128,6 +128,7 @@ The permanent Home/Settings nav panel is gone — Settings is a button on Home, 
 - `AudioStreamServer` — RAOP audio; AES-CBC per packet, ALAC via `libalac.so` or AAC via `MediaCodec`
 - `AlacDecoder` + `cpp/alac_jni.cpp` — Apple's reference ALAC decoder
 - `DlnaServer` — SSDP multicast + UPnP HTTP on 8200; AVTransport / RenderingControl / ConnectionManager
+- `DialServer` — cert-free Google Cast **DIAL** receiver (SSDP + HTTP on 8008); launches registered native apps (YouTube/Netflix/…). Auto-gated: skipped where a native Cast/DIAL responder exists (`DialServer.nativeCastPresent` — Chromecast built-in / `com.amazon.cast.sink`, or 8008/8009 already bound). **Not** a Cast media/mirror receiver — that is walled (`docs/CAST.md`)
 - `MiracastReceiver` — Wi-Fi Direct + WFD RTSP on 7236
 - `NowPlayingScreen` — audio card: artwork crossfade, marquee text, MENU info
   panel, idle screensaver, debug HUD. Also used by DLNA playback
@@ -187,6 +188,7 @@ Google-CA-signed certificate chain — sourcing that chain is the open piece.
 | AirPlay screen mirror | — | Working (iPhone + macOS) — see "cold first connect" below |
 | Miracast | 7236 | Advertising; needs `ACCESS_FINE_LOCATION` granted at runtime on API < 33 |
 | DLNA/UPnP MediaRenderer | 8200 | Working, including GENA eventing |
+| Google Cast (DIAL receiver) | 8008 | App-launch only, auto-gated off where native Cast exists — see `docs/CAST.md` |
 
 ## Open bugs
 
