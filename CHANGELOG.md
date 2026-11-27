@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [1.1.0] - 2026-11-27
+
+### Added
+- **Multi-screen.** More than one sender can mirror at once, each on its own tile, bounded by the
+  hardware H.264 decode budget (five instances / 248M px/s on the Fire TV — two 1080p60 streams).
+  Off by default. While on, senders are advertised 1080p so a second screen fits regardless of
+  connection order, and tiles are re-costed from the size their decoder actually reports. Audio
+  stays single-owner: the volume key hands a device the output, and it moves to whoever is still
+  playing when the owner stops. Mirroring may be shared, audio may not, the two never mix.
+- **Track identification** — optional Shazam fingerprinting names a track a sender streams without
+  metadata, re-checking on a timer and clearing only after real silence. A ground-up port of
+  `shazamio-core`'s fingerprint. Off by default.
+- **Projector** and **Black** backdrops alongside Dynamic; Beat Pulse is now tuned per backdrop, and
+  Orb speed is a Projector-only setting.
+- Remote play / pause / next / previous and D-pad scrub over DACP, by advertising an older `srcvers`
+  so modern iOS releases `DACP-ID`.
+- `forceKeyFrame` — the receiver asks the sender for a keyframe over the encrypted event channel on
+  a cold start or a broken reference chain, instead of waiting out macOS's one IDR per session. Ends
+  the black first frame and the artifact smear.
+
 ### Added
 - On-screen controls for video sessions (screen mirroring and AirPlay video): press the D-pad to
   reveal Stop streaming and Picture-in-picture, auto-hiding after 4 seconds. Audio sessions keep
@@ -43,8 +65,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Now Playing backdrop rebuilt: palette-driven animated blobs that react to a bass-onset beat
   detector, with a Beat Pulse strength setting (Calm / Normal / Strong / Insane)
-- Beat delay setting — shifts the beat animation without touching audio timing, for Bluetooth
-  speakers whose output latency `AudioTrack` cannot see
 - Audio delay setting (up to 3000 ms) for A/V trim
 - Debug HUD on the audio screen, and a diagnostic server on ports 8001/8002
 - OLED-shift screensaver for the Now Playing card
@@ -55,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   both be on at once and described two different questions. Existing preferences are migrated.
 - Playback position is derived from the receiver's own audio clock rather than extrapolated from
   the sender's sparse progress pushes, so it no longer drifts seconds out
+- The manual beat-delay dial is gone. A Bluetooth route's ~350ms visual lag is now derived from the
+  route and applied automatically, and the orb spring's own rise time is subtracted so the orb peaks
+  on the beat rather than beginning to move on it. Audio delay stays the one user-facing dial.
+- A Bluetooth sink gets a larger AudioTrack buffer (250ms floor) against A2DP burstiness
 
 ### Fixed
 - Pause is detected correctly. A paused iOS sender keeps transmitting at full rate with its RTP
@@ -70,8 +94,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   AGP-free JVM build, and all lint errors are resolved
 
 ### Removed
-- Google Cast, entirely — port 8009 is held by `com.amazon.cast.sink` on Fire TV and the
-  `DeviceAuthMessage` handshake needs a Google-CA-signed certificate chain that cannot be obtained
+- Google Cast — not currently implemented. Port 8009 is held by `com.amazon.cast.sink` on Fire TV
+  and the `DeviceAuthMessage` handshake needs a Google-CA-signed certificate chain
 
 ---
 

@@ -142,11 +142,11 @@ The permanent Home/Settings nav panel is gone — Settings is a button on Home, 
   on the wire yet says which kind the connection will be. It is claimed at stream SETUP instead.
   **`isMirrorSession` is not the signal**: a Mac sending audio only still uses the mirror handshake
   and still sets it, so the presence of a type-110 VIDEO stream is what makes a session a mirror.
-  Replacing the old
-  single `activeClient` field. **Capacity is 1 and must stay there** until `RtspHandler`'s
-  `currentSession` / `pairingSession` / `fairPlay` / `isMirrorSession` become per-connection: a
-  second admitted sender would wipe the first one's handshake and both would fail, the first with a
-  decryption error that looks nothing like its cause. `docs/MULTI_SCREEN.md` has the rest
+  Replacing the old single `activeClient` field. **Capacity is now >1 when Multi-screen is on**
+  (`AppSettings.multiScreen` → `maxSessions`): the handshake state that forced capacity 1 —
+  `currentSession` / `pairingSession` / `fairPlay` / `isMirrorSession` — is per-connection now
+  (`ThreadLocal<ClientState>`), so two senders no longer wipe each other's keys. That was the one
+  change that had to land before capacity could rise; it has. `docs/MULTI_SCREEN.md` has the rest
 - `DecoderCapacity` — concurrent H.264 decoder instances, the ceiling on multi-screen. **Ask the
   hardware decoder, not the max across all of them**: `c2.android.avc.decoder` advertises 32
   because it is software and nothing in it is a fixed resource, so the naive max reported 32 on a
@@ -175,9 +175,9 @@ build-time option baked into the system image, and `BluetoothProfile.A2DP_SINK` 
 needing signature-level `BLUETOOTH_PRIVILEGED` that a sideloaded app cannot hold. AirPlay and DLNA
 already cover "phone streams music to the TV", over Wi-Fi and without the codec penalty.
 
-Google Cast was removed entirely. Port 8009 is permanently held by
-`com.amazon.cast.sink`, and a receiver must answer `DeviceAuthMessage` with a
-Google-CA-signed certificate chain that cannot be obtained. Don't reintroduce it.
+Google Cast is not currently implemented. The infrastructure findings, kept for whoever picks it
+up: port 8009 is held by `com.amazon.cast.sink`, and a receiver answers `DeviceAuthMessage` with a
+Google-CA-signed certificate chain — sourcing that chain is the open piece.
 
 ## Protocols
 
