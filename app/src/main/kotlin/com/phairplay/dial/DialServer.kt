@@ -347,22 +347,14 @@ class DialServer(
          */
         fun nativeCastPresent(context: Context): Boolean {
             val pm = context.packageManager
-            val castPackages = listOf(
-                "com.google.android.apps.mediashell", // Chromecast built-in (cast_shell)
-                "com.amazon.cast.sink",               // Fire TV Cast sink (holds 8009)
-            )
-            val pkgHit = castPackages.any { pkg ->
+            // ONLY Google Cast (Chromecast built-in, process com.google.android.apps.mediashell).
+            // NOT com.amazon.cast.sink — that is Amazon's own second-screen stack, not Google Cast,
+            // and the Fire TV that ships it is exactly where we DO want DIAL to run. A port probe of
+            // 8008/8009 is deliberately avoided: 8009 is Amazon's sink on Fire TV (false positive),
+            // and 8008 would self-detect once our own DIAL server is up (gating itself off on restart).
+            val googleCast = listOf("com.google.android.apps.mediashell")
+            return googleCast.any { pkg ->
                 runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
-            }
-            if (pkgHit) return true
-            // Port probe: 8009 (CastV2 TLS) or 8008 (DIAL/eureka) already answering on localhost.
-            return listOf(8009, 8008).any { port ->
-                runCatching {
-                    Socket().use { s ->
-                        s.connect(java.net.InetSocketAddress("127.0.0.1", port), 250)
-                        true
-                    }
-                }.getOrDefault(false)
             }
         }
     }
