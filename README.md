@@ -76,8 +76,14 @@ Then open PhairPlay, and pick the TV from Control Centre → Screen Mirroring on
 from the AirPlay menu on a Mac.
 
 Some features need permissions the installer cannot grant on your behalf — the remote's focus ring,
-turning the display off, and Miracast's location requirement. [docs/PERMISSIONS.md](docs/PERMISSIONS.md)
-explains what each one is for and what breaks without it.
+turning the display off, and Miracast's location requirement. Grant them all in one line over ADB
+(works in macOS/Linux Terminal and Windows `cmd`; swap `firetv` → `googletv` for that build):
+
+```bash
+adb shell appops set com.phairplay.firetv SYSTEM_ALERT_WINDOW allow && adb shell pm grant com.phairplay.firetv android.permission.POST_NOTIFICATIONS && adb shell pm grant com.phairplay.firetv android.permission.ACCESS_FINE_LOCATION && adb shell pm grant com.phairplay.firetv android.permission.NEARBY_WIFI_DEVICES && adb shell appops set com.phairplay.firetv REQUEST_INSTALL_PACKAGES allow
+```
+
+[docs/PERMISSIONS.md](docs/PERMISSIONS.md) explains what each one is for and what breaks without it.
 
 ## Development
 
