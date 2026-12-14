@@ -30,7 +30,7 @@ object CoverArtFinder {
      * Where a cover came from, for the log. A blank card and a card whose lookup found nothing look
      * identical on screen and have completely different causes.
      */
-    enum class Source { DIDL, LOOKUP, NONE }
+    enum class Source { DIDL, EMBEDDED, LOOKUP, NONE }
 
     data class Result(val bytes: ByteArray?, val source: Source)
 
@@ -45,6 +45,7 @@ object CoverArtFinder {
      */
     fun find(
         didlUri: String?,
+        mediaUrl: String?,
         title: String?,
         artist: String?,
         album: String?,
@@ -55,6 +56,11 @@ object CoverArtFinder {
             if (bytes != null) return Result(bytes, Source.DIDL)
             Logger.i("Cover art: DIDL URI gave nothing ($didlUri)")
         }
+        // Most DLNA audio carries its cover INSIDE the file (ID3 APIC / FLAC picture), not in the
+        // DIDL document, so a bare-metadata push still has art we can show. Read it straight from
+        // the media stream — local to the file, no network-out, which is why it runs regardless of
+        // the user's online-lookup setting.
+        embeddedArt(mediaUrl)?.let { return Result(it, Source.EMBEDDED) }
         if (!lookupEnabled) return Result(null, Source.NONE)
 
         // Two attempts, narrow then wide. The device log showed the single fielded query failing on
@@ -67,6 +73,32 @@ object CoverArtFinder {
             ?: return Result(null, Source.NONE)
         val bytes = fetch("$COVER_ART_ARCHIVE/release/$mbid/front-500")
         return if (bytes != null) Result(bytes, Source.LOOKUP) else Result(null, Source.NONE)
+    }
+
+    /**
+     * Pulls artwork embedded in the media file (ID3v2 APIC, FLAC/Vorbis PICTURE, MP4 covr) by
+     * streaming it with [android.media.MediaMetadataRetriever.getEmbeddedPicture].
+     *
+     * Reached by REFLECTION on purpose: `:test-runner` compiles this file on a plain JVM with no
+     * Android classes, so a direct reference to MediaMetadataRetriever would break that build. The
+     * reflective call is a no-op there (ClassNotFound → caught → null) and the real class resolves
+     * on-device. Runs on the caller's background executor; MediaMetadataRetriever has no timeout, so
+     * a stalled remote read is bounded only by the socket, which is acceptable off the SOAP thread.
+     */
+    private fun embeddedArt(mediaUrl: String?): ByteArray? {
+        if (mediaUrl.isNullOrBlank()) return null
+        if (!mediaUrl.startsWith("http", ignoreCase = true)) return null
+        return runCatching {
+            val cls = Class.forName("android.media.MediaMetadataRetriever")
+            val mmr = cls.getDeclaredConstructor().newInstance()
+            try {
+                cls.getMethod("setDataSource", String::class.java, Map::class.java)
+                    .invoke(mmr, mediaUrl, emptyMap<String, String>())
+                cls.getMethod("getEmbeddedPicture").invoke(mmr) as? ByteArray
+            } finally {
+                runCatching { cls.getMethod("release").invoke(mmr) }
+            }
+        }.onFailure { Logger.i("Cover art: embedded read failed (${it.message})") }.getOrNull()
     }
 
     /**
