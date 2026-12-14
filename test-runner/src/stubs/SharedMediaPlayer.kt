@@ -1,6 +1,7 @@
 package com.phairplay.media
 
 import android.content.Context
+import android.view.Surface
 
 /**
  * JVM stub for [com.phairplay.media.SharedMediaPlayer].
@@ -13,7 +14,10 @@ import android.content.Context
  * Keep this in sync with the real class's public surface, or the protocol tests stop compiling.
  */
 @Suppress("UNUSED_PARAMETER")
-class SharedMediaPlayer(context: Context?) {
+class SharedMediaPlayer(
+    context: Context?,
+    onVideoPresenceChanged: (Boolean) -> Unit = {},
+) {
 
     @Volatile var isPlaying: Boolean = false; private set
     @Volatile var currentPositionMs: Long = 0L; private set
@@ -25,6 +29,8 @@ class SharedMediaPlayer(context: Context?) {
     fun stop() {}
     fun seekTo(ms: Long) {}
     fun release() {}
+    // Added for PR #8 (DLNA video): DlnaServer forwards the SurfaceView to the player.
+    fun setVideoSurface(surface: Surface?) {}
 
     // Volume state is real here, not inert: the RenderingControl tests assert that SetVolume is
     // applied and read back rather than acknowledged and dropped, which was the bug.

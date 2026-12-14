@@ -2,6 +2,7 @@ package com.phairplay.dlna
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.view.Surface
 import com.phairplay.media.SharedMediaPlayer
 import com.phairplay.service.ProtocolState
 import com.phairplay.util.Logger
@@ -18,10 +19,13 @@ class DlnaServer(
     private val context: Context,
     private val onStateChanged: (ProtocolState) -> Unit,
     private val onNowPlayingChanged: (com.phairplay.airplay.NowPlayingInfo?) -> Unit = {},
+    private val onVideoPlayingChanged: (Boolean) -> Unit = {},
     /** AppSettings.artworkLookup — whether to look a missing cover up online. */
     private val artworkLookupEnabled: () -> Boolean = { false },
 ) {
-    val mediaPlayer = SharedMediaPlayer(context)
+    val mediaPlayer = SharedMediaPlayer(context, onVideoPlayingChanged)
+
+    fun setVideoSurface(surface: Surface?) = mediaPlayer.setVideoSurface(surface)
 
     /**
      * Single-threaded, so two quick track changes cannot race to publish artwork out of order and
@@ -43,13 +47,16 @@ class DlnaServer(
      * stall the whole play request behind a network lookup — the track would start seconds late, or
      * the control point would time out and report a failure.
      */
-    private fun resolveArtwork(didlUri: String?, title: String?, artist: String?, album: String?) {
+    private fun resolveArtwork(didlUri: String?, mediaUrl: String?, title: String?, artist: String?, album: String?) {
         val generation = artworkGeneration.incrementAndGet()
         val lookup = runCatching { artworkLookupEnabled() }.getOrDefault(false)
-        if (didlUri.isNullOrBlank() && !lookup) return
+        // Embedded art is read from the media file itself (local to the stream, no third party), so
+        // it is always worth trying. Only bail when there is no DIDL art, no media URL to read, and
+        // the online lookup is off.
+        if (didlUri.isNullOrBlank() && mediaUrl.isNullOrBlank() && !lookup) return
         artworkExecutor.execute {
             val result = com.phairplay.media.CoverArtFinder.find(
-                didlUri = didlUri, title = title, artist = artist, album = album,
+                didlUri = didlUri, mediaUrl = mediaUrl, title = title, artist = artist, album = album,
                 lookupEnabled = lookup,
             )
             // Another track was announced while we were fetching. Publishing now would put the wrong
@@ -321,7 +328,7 @@ class DlnaServer(
                     // DIDL document, and if it did not (most do not) the lookup service can find one
                     // from the title. Either way it lands as a second emission rather than holding
                     // the card back until an image is available.
-                    resolveArtwork(artUri, title, artist, album)
+                    resolveArtwork(artUri, url, title, artist, album)
                     mediaPlayer.load(url) {
                         Logger.i("DLNA ExoPlayer ready — playing")
                         setTransportState("PLAYING")
