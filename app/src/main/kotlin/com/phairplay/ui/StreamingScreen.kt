@@ -51,6 +51,9 @@ class StreamingScreen @JvmOverloads constructor(
     // The Surface is created asynchronously by SurfaceView — stored here when ready
     private var surface: Surface? = null
 
+    // DLNA's ExoPlayer needs live Surface create/destroy notifications.
+    private var surfaceChangedListener: ((Surface?) -> Unit)? = null
+
     // Optional debug HUD (Settings → "Debug overlay"), drawn on top of the video.
     private val debugView = TextView(context).apply {
         setTextColor(Color.parseColor("#FF00FF66"))
@@ -102,6 +105,7 @@ class StreamingScreen @JvmOverloads constructor(
                 // Surface is now ready — store reference for VideoDecoder
                 surface = holder.surface
                 Logger.d("StreamingScreen: Surface created")
+                surfaceChangedListener?.invoke(surface)
             }
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -114,6 +118,7 @@ class StreamingScreen @JvmOverloads constructor(
                 // Surface is gone (e.g., screen turned off) — VideoDecoder must stop
                 surface = null
                 Logger.d("StreamingScreen: Surface destroyed")
+                surfaceChangedListener?.invoke(null)
             }
         })
     }
@@ -137,6 +142,12 @@ class StreamingScreen @JvmOverloads constructor(
      * takes the process down. A null here makes the caller wait for a real one instead.
      */
     fun getSurface(): Surface? = surface?.takeIf { it.isValid }
+
+    /** Publish the Surface immediately and whenever SurfaceView recreates it. */
+    fun setSurfaceChangedListener(listener: ((Surface?) -> Unit)?) {
+        surfaceChangedListener = listener
+        listener?.invoke(surface?.takeIf { it.isValid })
+    }
 
 
 

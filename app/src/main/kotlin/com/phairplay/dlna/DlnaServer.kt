@@ -2,6 +2,7 @@ package com.phairplay.dlna
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.view.Surface
 import com.phairplay.media.SharedMediaPlayer
 import com.phairplay.service.ProtocolState
 import com.phairplay.util.Logger
@@ -18,10 +19,13 @@ class DlnaServer(
     private val context: Context,
     private val onStateChanged: (ProtocolState) -> Unit,
     private val onNowPlayingChanged: (com.phairplay.airplay.NowPlayingInfo?) -> Unit = {},
+    private val onVideoPlayingChanged: (Boolean) -> Unit = {},
     /** AppSettings.artworkLookup — whether to look a missing cover up online. */
     private val artworkLookupEnabled: () -> Boolean = { false },
 ) {
-    val mediaPlayer = SharedMediaPlayer(context)
+    val mediaPlayer = SharedMediaPlayer(context, onVideoPlayingChanged)
+
+    fun setVideoSurface(surface: Surface?) = mediaPlayer.setVideoSurface(surface)
 
     /**
      * Single-threaded, so two quick track changes cannot race to publish artwork out of order and

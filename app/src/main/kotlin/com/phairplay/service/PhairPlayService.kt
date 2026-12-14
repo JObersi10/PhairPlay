@@ -573,6 +573,14 @@ class PhairPlayService : Service() {
 
     fun setVideoSurfaceProvider(provider: (Int) -> Surface?) {
         videoSurfaceProvider = provider
+        // AirPlay pulls this provider lazily. DLNA's ExoPlayer needs the currently-live Surface too;
+        // DLNA is single-video, so it renders to the primary tile (slot 0).
+        dlnaServer?.setVideoSurface(runCatching { provider(0) }.getOrNull())
+    }
+
+    /** Called by StreamingScreen whenever its SurfaceView is created or destroyed. */
+    fun setDlnaVideoSurface(surface: Surface?) {
+        dlnaServer?.setVideoSurface(surface)
     }
 
     /**
@@ -1510,6 +1518,9 @@ class PhairPlayService : Service() {
                     bringAppToFront()
                     _activeConnection.value = ActiveConnection("DLNA", Protocol.DLNA)
                 } else {
+                    if (_activeConnection.value?.protocol == Protocol.DLNA) {
+                        _videoPlaying.value = false
+                    }
                     _nowPlaying.value = null
         clearIdentification()
                     _activeConnection.value = null
@@ -1518,6 +1529,12 @@ class PhairPlayService : Service() {
             // DLNA control points always name what they are playing, so there is nothing here for
             // the fingerprinter to fill in.
             onNowPlayingChanged = { info -> _nowPlaying.value = info },
+            onVideoPlayingChanged = { playing ->
+                // Do not let a delayed DLNA stop clear a new AirPlay video's state during handover.
+                if (playing || _activeConnection.value?.protocol == Protocol.DLNA) {
+                    _videoPlaying.value = playing
+                }
+            },
             artworkLookupEnabled = { artworkLookup },
         ).also {
             // Drop the reference on a failed bind so the guard above doesn't treat a dead server as

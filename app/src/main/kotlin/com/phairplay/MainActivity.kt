@@ -138,6 +138,10 @@ class MainActivity : AppCompatActivity() {
             service?.setVideoSizeSink { slot, w, h ->
                 runOnUiThread { multiScreen.tileAt(slot)?.setVideoSize(w, h) }
             }
+            // DLNA uses ExoPlayer (PR #8), so push SurfaceView lifecycle changes into its player too.
+            streamingScreen.setSurfaceChangedListener { surface ->
+                service?.setDlnaVideoSurface(surface)
+            }
             // Put the SurfaceView on screen as soon as a sender opens the socket, before we know
             // what kind of session it is. A SurfaceView has no Surface until it is visible, and by
             // the time CONNECTED arrives the sender has already sent its opening IDR.
